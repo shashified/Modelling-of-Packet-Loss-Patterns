@@ -55,8 +55,8 @@
 <header>
   <h1>PNS Network Behaviour Test</h1>
   <div class="by">Probability &amp; Statistics case study · Shashank Tiwari, VIT Vellore</div>
-  <p class="intro" id="intro">This 5-minute test sends small packets, like a video call, and checks which ones get lost.
-    It is anonymous. Keep this tab open and your screen on until it finishes.</p>
+  <p class="intro" id="intro">This 3-minute test sends small packets, like a video call, and checks which ones get lost.
+    It is anonymous. You can use other tabs while it runs; just don't close this one.</p>
 </header>
 
 <section id="setup">
@@ -122,7 +122,7 @@
   // ---------- settings ----------
   const P = new URLSearchParams(location.search);
   const RESULTS_URL = "https://script.google.com/macros/s/AKfycbwytf6_09uh9iV0kugsIe8U9gLE_qa6YvtvT_oR2Lp_irUf2lirUX1Q40d7Ay6yVSFH1g/exec";          // Google Apps Script web app (/exec)
-  const DURATION_S = Number(P.get("dur")) || 300;   // 5 minutes
+  const DURATION_S = Number(P.get("dur")) || 180;   // 5 minutes
   const RATE = 50;                                  // packets per second, as in the study
   const TIMEOUT_MS = 2000;                          // no echo within 2 s = lost
   const LOCAL = P.has("local");                     // debug only: no relay
@@ -207,7 +207,7 @@
     const pct = Math.min(100, Math.floor(f * 100));
     $("fill").style.width = pct + "%";
     $("barPct").textContent = pct + "%";
-    if (leftS != null) $("barLeft").textContent = `Testing… ${Math.floor(leftS / 60)}:${String(leftS % 60).padStart(2, "0")} left · keep this tab open`;
+    if (leftS != null) $("barLeft").textContent = `Testing… ${Math.floor(leftS / 60)}:${String(leftS % 60).padStart(2, "0")} left · you can use other tabs meanwhile`;
   }
 
   function deviceInfo() {
@@ -323,22 +323,34 @@
     const buf = new ArrayBuffer(16);
     const dv = new DataView(buf);
 
+    // Clock from a Web Worker: worker timers keep running when the tab is in the background,
+    // so the person can use other tabs. If the browser still pauses us (phone app switch),
+    // the missed packets are skipped, not sent in a burst, and are not counted as lost.
+    const notSent = new Uint8Array(N);
+    let skipped = 0;
+    const clock = new Worker(URL.createObjectURL(new Blob(
+      ["setInterval(() => postMessage(0), " + (1000 / RATE) + ");"], { type: "text/javascript" })));
     await new Promise((res) => {
       const tick = () => {
         const now = performance.now();
         const due = Math.min(N, Math.floor((now - t0) / (1000 / RATE)) + 1);
-        if (due - seq > RATE) behind++;            // more than a second behind (e.g. tab throttled)
+        if (due - seq > RATE) behind++;            // more than a second behind (e.g. app paused)
+        if (due - seq > 5) {                       // fell behind: skip, never burst
+          while (seq < due - 1) { notSent[seq] = 1; skipped++; seq++; }
+        }
         while (seq < due) {
           dv.setUint32(0, seq); dv.setFloat64(4, now);
           sentAt[seq] = performance.now();
-          try { if (ch.bufferedAmount < 65536) ch.send(buf); } catch (e) {}
+          let ok = false;
+          try { if (ch.bufferedAmount < 65536) { ch.send(buf); ok = true; } } catch (e) {}
+          if (!ok) { notSent[seq] = 1; skipped++; }
           seq++;
         }
         const left = Math.max(0, Math.ceil(DURATION_S - (now - t0) / 1000));
         setProgress(seq / N, left);
-        if (seq >= N) return res();
-        setTimeout(tick, 1000 / RATE);
+        if (seq >= N) { clock.terminate(); return res(); }
       };
+      clock.onmessage = tick;
       tick();
     });
     $("barLeft").textContent = "Finishing…";
@@ -349,24 +361,30 @@
 
     // summarise: lost packets as runs "start:length", plus counts
     let lost = 0; const runs = []; let rs = -1;
+    const skipRuns = []; let ss = -1;
     for (let i = 0; i < N; i++) {
-      if (rtt[i] < 0) { lost++; if (rs < 0) rs = i; }
+      const isLost = rtt[i] < 0 && !notSent[i];
+      if (isLost) { lost++; if (rs < 0) rs = i; }
       else if (rs >= 0) { runs.push(`${rs}:${i - rs}`); rs = -1; }
+      if (notSent[i]) { if (ss < 0) ss = i; }
+      else if (ss >= 0) { skipRuns.push(`${ss}:${i - ss}`); ss = -1; }
     }
     if (rs >= 0) runs.push(`${rs}:${N - rs}`);
+    if (ss >= 0) skipRuns.push(`${ss}:${N - ss}`);
     const got = Array.from(rtt).filter((x) => x >= 0).sort((a, b) => a - b);
     const q = (p) => got.length ? Math.round(got[Math.min(got.length - 1, Math.floor(p * got.length))] * 10) / 10 : null;
 
     return {
-      started_at: startedAt, duration_s: DURATION_S, rate: RATE, sent: N, lost,
+      started_at: startedAt, duration_s: DURATION_S, rate: RATE, sent: N - skipped, lost,
       rtt_median_ms: q(0.5), rtt_p95_ms: q(0.95), late_replies: late,
       seconds_behind: behind, hidden_s: Math.round(hiddenMs / 1000),
       relay_protocol: relayProtocol, candidate_type: localType, lost_runs: runs.join(","),
+      error: skipped ? "not_sent " + skipped + " (paused): " + skipRuns.join(",") : "",
     };
   }
 
   async function upload(result) {
-    const payload = Object.assign({ network, device: deviceInfo(), page_version: "1", local_debug: LOCAL }, result);
+    const payload = Object.assign({ network, device: deviceInfo(), page_version: "2", local_debug: LOCAL }, result);
     const body = JSON.stringify(payload);
     if (!RESULTS_URL.startsWith("https://")) { console.log("result (no results URL set) " + body); return; }
     for (let i = 0; i < 3; i++) {
