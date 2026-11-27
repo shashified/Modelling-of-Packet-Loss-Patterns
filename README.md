@@ -21,16 +21,18 @@ Textbook models assume packets are lost independently (a Poisson process). This 
 
 ## Real-network results (Phase 2)
 
-Four captures over a mobile hotspot, 29 and 30 October 2026 (`realworld/captures/`, analysis in `realworld/results/summary.md`):
+Six captures, 135,000 packets (`realworld/captures/`, full analysis in `realworld/results/summary.md`). The two 20-minute captures (3 November 2026) are the main result:
 
-| Target | Length | Lost | Loss rate [95% CrI] | b/a | Fisher exact p | Verdict |
-|---|---|---|---|---|---|---|
-| Hotspot gateway | 120 s | 22 of 6,000 | 0.38% [0.24, 0.55] | 33 | 0.003 | bursty |
-| Hotspot gateway | 120 s | 0 of 6,000 | 0.02% [0.00, 0.06] | n/a | n/a | too few losses |
-| 1.1.1.1 via hotspot | 30 s | 1 of 1,500 | 0.13% [0.02, 0.37] | n/a | n/a | too few losses |
-| 1.1.1.1 via hotspot | 30 s | 11 of 1,500 | 0.80% [0.41, 1.31] | 50 | 5e-5 | bursty |
+| Network | Length | Lost | Loss rate [95% CrI] | b/a | Mean burst | Design effect | Fisher exact p |
+|---|---|---|---|---|---|---|---|
+| Wi-Fi (gateway) | 20 min | 257 of 60,000 | 0.43% [0.38, 0.48] | 625 | 3.7 | 21.8 | < 1e-10 |
+| Hotspot (gateway) | 20 min | 512 of 60,000 | 0.85% [0.78, 0.93] | 3,249 | 29.0 | 328 | < 1e-10 |
+| Hotspot (gateway) | 2 min | 22 of 6,000 | 0.38% [0.24, 0.55] | 33 | 1.1 | 2.07 | 0.003 |
+| Hotspot (gateway) | 2 min | 0 of 6,000 | 0.02% [0.00, 0.06] | n/a | n/a | n/a | n/a |
+| Hotspot (1.1.1.1) | 30 s | 1 of 1,500 | 0.13% [0.02, 0.37] | n/a | n/a | n/a | n/a |
+| Hotspot (1.1.1.1) | 30 s | 11 of 1,500 | 0.80% [0.41, 1.31] | 50 | 1.4 | 1.00 | 5e-5 |
 
-Both captures with enough losses reject independence, with a loss making the next one about 33 and 50 times likelier (simulation: 31 to 43). The evidence rests on 2 and 3 back-to-back losses (0.08 and 0.07 expected under independence), so exact tests (Fisher, permutation runs) are reported next to the large-sample ones. These first captures are short; longer runs are planned.
+Real links are burstier than the simulation (b/a 31 to 43). Replaying a two-state chain fitted to each 20-minute capture, the usual 95% interval for a 10-minute capture would contain the true rate only 56% (Wi-Fi) and 20% (hotspot) of the time; the design-effect interval reaches 94% and 89%. 91% of the hotspot's losses fall in two outages (the longest about 9 s).
 
 ## Networks studied (1 hour at 50 packets/s = 180,000 packets each)
 

@@ -29,7 +29,7 @@
 \maketitle
 
 \begin{abstract}
-Simplest models treat each lost packet as independent of the others which is why most of the times a single number is reported as the loss rate. If this was true, the number of losses in each second would follow a Poisson distribution whereas the gaps between consecutive losses would follow an exponential distribution model. Three networks (wired broadband, campus Wi-Fi and a mobile hotspot) were simulated with a two-state Gilbert-Elliott model, each sending 50 packets per second for 1 hour, which comes to 180{,}000 packets per network. We fitted models for the counts and for the waiting times, tested whether neighbouring packets are independent, and estimated the loss rates with a Bayesian Beta-Binomial model. Independence did not hold on any of the three networks. The variance of the per-second loss count was 1.59, 5.31, 10.17 times the mean, where a Poisson model gives 1, and after a single loss the next packet was 31 to 43 times more likely to be lost. Over 2{,}000 simulated captures, the standard 95\% interval for the loss rate contained the true value in only 40.3\% to 85.7\% of cases. Reducing the sample size by a design effect raised coverage to between 93.3\% and 94.0\%. We then sent 15{,}000 real packets over a mobile hotspot. In both captures with enough losses, back-to-back losses occurred far more often than independence allows (Fisher exact $p=0.003$ and $p<0.001$), and a loss made the next one about 33 and 50 times more likely.
+Simplest models treat each lost packet as independent of the others which is why most of the times a single number is reported as the loss rate. If this was true, the number of losses in each second would follow a Poisson distribution whereas the gaps between consecutive losses would follow an exponential distribution model. Three networks (wired broadband, campus Wi-Fi and a mobile hotspot) were simulated with a two-state Gilbert-Elliott model, each sending 50 packets per second for 1 hour, which comes to 180{,}000 packets per network. We fitted models for the counts and for the waiting times, tested whether neighbouring packets are independent, and estimated the loss rates with a Bayesian Beta-Binomial model. Independence did not hold on any of the three networks. The variance of the per-second loss count was 1.59, 5.31, 10.17 times the mean, where a Poisson model gives 1, and after a single loss the next packet was 31 to 43 times more likely to be lost. Over 2{,}000 simulated captures, the standard 95\% interval for the loss rate contained the true value in only 40.3\% to 85.7\% of cases. Reducing the sample size by a design effect raised coverage to between 93.3\% and 94.0\%. We then recorded 135{,}000 real packets on a Wi-Fi network and a mobile hotspot. In both 20-minute captures, back-to-back losses occurred far more often than independence allows (188 and 495 against 1.1 and 4.4 expected, Fisher exact $p<10^{-10}$), and the usual 95\% interval would have contained the true rate in only 56\% and 20\% of 10-minute captures.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -47,7 +47,7 @@ The main contributions of this paper are:
 \begin{itemize}
 \item a comparison of standard tests (dispersion, $\chi^2$, KS, runs and Markov likelihood-ratio) on bursty loss, including how long a capture each needs to detect the bursts;
 \item evidence that the usual 95\% interval for the loss rate covers the true value in only 40\% to 86\% of cases, and that a simple design-effect correction restores 93\% to 94\%;
-\item an open measurement tool that applies the same analysis to real packet streams, with a first set of captures over a mobile hotspot.
+\item an open measurement tool that applies the same analysis to real packet streams, with captures over Wi-Fi and a mobile hotspot.
 \end{itemize}
 
 The paper is organised as follows. Section~II gives some background, Section~III sets out the loss model and the data, Section~IV describes the statistical methods and Section~V reports the results. Section~VI discusses what the results mean and where the study is limited, and Section~VII concludes.
@@ -89,7 +89,7 @@ Mobile & 0.004 & 0.08 & 0.006 & 0.7 & 4.76\% & 12.5 & 3.905\% \\
 \end{table}
 
 \subsection{Real Measurements}
-For Phase 2 we wrote a probe that sends 50 numbered ICMP echo requests per second, the same rate as the simulation, and records which replies come back. A packet counts as lost when no reply arrives within 2~s, so this is round-trip loss. The laptop was connected to a mobile phone hotspot on 29 and 30 October 2026. Two captures of 120~s were sent to the hotspot's gateway and two of 30~s to the public address 1.1.1.1 through the same hotspot, giving 15{,}000 packets in all. Each capture is a 0/1 sequence of delivered and lost packets, so every method below runs on it unchanged. Because these captures contain few losses, we also use two exact tests: a permutation version of the runs test with 20{,}000 shuffles, and a one-sided Fisher exact test on the $2\times2$ table of transitions between delivered and lost packets.
+For Phase 2 we wrote a probe that sends 50 numbered ICMP echo requests per second, the same rate as the simulation, and records which replies come back. A packet counts as lost when no reply arrives within 2~s, so this is round-trip loss. On 3 November 2026 we recorded 20~min on a Wi-Fi network and 20~min on a mobile phone hotspot, each sent to the network's gateway, giving 60{,}000 packets per capture. We also report four shorter captures over a hotspot from 29 and 30 October, two of 120~s to the gateway and two of 30~s to the public address 1.1.1.1, giving 135{,}000 packets in all. Each capture is a 0/1 sequence of delivered and lost packets, so every method below runs on it unchanged. Because the short captures contain few losses, we also use two exact tests: a permutation version of the runs test with 20{,}000 shuffles, and a one-sided Fisher exact test on the $2\times2$ table of transitions between delivered and lost packets.
 
 \section{Methodology}
 \subsection{Fitting the Distributions}
@@ -200,7 +200,7 @@ The predictive check shows how poorly the independent model handles seconds with
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{fig_markov_sim_real.png}
-\caption{Posterior medians and 95\% credible intervals for $P(L\mid N)$ (open) and $P(L\mid L)$ (filled), for the simulated networks and the two real hotspot captures with enough losses.}
+\caption{Posterior medians and 95\% credible intervals for $P(L\mid N)$ (open) and $P(L\mid L)$ (filled), for the simulated networks and the two 20-minute real captures.}
 \label{fig:markov}
 \end{figure}
 
@@ -217,44 +217,48 @@ For us this is the key result. Across 2{,}000 simulated 10-minute captures, the 
 \subsection{How Long Should a Capture Be?}
 With the runs test, the mobile network needs only 15~s to reach a power of 0.8 and Wi-Fi 30~s. Wired needs 300~s, since its bursts are infrequent and short. At 600~s every test has a power of at least 0.97 on every network.
 
-\subsection{Real Hotspot Captures}
-Table~\ref{tab:real} lists the four real captures. Two of them lost too few packets to test. The first gateway capture lost 22 of 6{,}000 packets and the second lost none, so a hotspot link can be clean on one day and lossy on another. Through to 1.1.1.1 the round-trip time was far higher, with a median of 50 to 131~ms against 4 to 7~ms to the gateway.
+\subsection{Real Captures}
+Table~\ref{tab:real} lists the six real captures. The two 20-minute captures are the main result. On Wi-Fi 257 of 60{,}000 packets were lost (0.43\%) and on the hotspot 512 (0.85\%). Both fail every independence test. On Wi-Fi a packet was lost 0.12\% of the time after a delivery but 73.2\% of the time after a loss, and on the hotspot 0.03\% against 96.7\%. We count 188 and 495 back-to-back losses, where independence would give 1.1 and 4.4 (Fisher exact $p<10^{-10}$ on both). The variance of the per-second count is 12.5 and 44.1 times the mean, the Negative Binomial has a far lower AIC than the Poisson, and the bootstrap KS test rejects exponential gaps ($p<0.0005$). The two-phase mixture again finds short gaps of 20 to 25~ms inside bursts and long quiet periods of 33 to 66~s between them.
 
-The two captures with at least 10 losses tell the same story as the simulation. On the gateway capture a packet was lost 0.34\% of the time after a delivery but 9.1\% of the time after a loss, and on the 1.1.1.1 capture 0.54\% against 27.3\%. The posterior medians of $b/a$ are 33 and 50, inside or above the 31 to 43 range of the simulated networks (Fig.~\ref{fig:markov}). The evidence rests on few events: the gateway capture had 2 back-to-back losses where independence would give 0.08, and the 1.1.1.1 capture had 3 against 0.07. The exact tests still reject independence on both, with Fisher $p=0.003$ and $p=5\times10^{-5}$, and permutation runs $p=0.003$ and $p=0.0001$. The Markov test and the dispersion test agree. The exponential model for the gaps is rejected on the 1.1.1.1 capture ($p=0.002$), where the fast phase of the mixture has a mean gap of 34~ms, close to the 29 to 33~ms found in the simulation.
+The real bursts are stronger than in our simulation. The posterior median of $b/a$ is 625 on Wi-Fi and 3{,}249 on the hotspot, against 31 to 43 for the simulated networks (Fig.~\ref{fig:markov}), and the mean burst is 3.7 and 29 packets. On Wi-Fi the losses come in 69 bursts of up to 13 packets. The hotspot is different: 91\% of its losses fall in two outages, the longest lasting 456 packets, about 9~s.
 
-Fitting a two-state chain to each capture and repeating it 2{,}000 times shows the same weakness in the naive interval. For 10-minute captures it would cover the true rate in 93.1\% and 86.8\% of cases, and the adjusted interval in 94.7\% and 94.4\%. The runs test would have a power of 0.83 at 120~s on the gateway link and 0.999 at 600~s, which again supports recording for ten minutes.
+This hurts the naive interval even more than in Phase 1. The design effects are 21.8 and 328, so the adjusted interval for Wi-Fi is 0.25\% to 0.75\% instead of 0.38\% to 0.48\%. Fitting a two-state chain to each capture and repeating it 2{,}000 times, the naive interval for a 10-minute capture would contain the true rate in only 56.1\% (Wi-Fi) and 20.0\% (hotspot) of cases, while the adjusted interval reaches 93.7\% and 89.0\%. On the hotspot even the adjusted interval falls short, because a single long outage dominates a 10-minute window.
+
+The four short captures from October agree. The two with at least 10 losses also reject independence (Fisher $p=0.003$ and $5\times10^{-5}$), and the other two lost 0 and 1 packets.
 
 \begin{table}[!t]
-\caption{Real Captures over a Mobile Hotspot}
+\caption{Real Captures over Wi-Fi and a Mobile Hotspot}
 \label{tab:real}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{2.6pt}
-\begin{tabular}{lcccccc}
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{lccccccc}
 \toprule
-Target & Length & Lost & Loss rate [95\% CrI] & RTT & $b/a$ & Fisher $p$ \\
+Network & Length & Lost & Loss rate [95\% CrI] & $b/a$ & Burst & deff & Fisher $p$ \\
 \midrule
-Gateway & 120 s & 22 & 0.38\% [0.24, 0.55] & 6.8 ms & 33 & 0.003 \\
-Gateway & 120 s & 0 & 0.02\% [0.00, 0.06] & 3.7 ms & n/a & n/a \\
-1.1.1.1 & 30 s & 1 & 0.13\% [0.02, 0.37] & 50 ms & n/a & n/a \\
-1.1.1.1 & 30 s & 11 & 0.80\% [0.41, 1.31] & 131 ms & 50 & $5\times10^{-5}$ \\
+Wi-Fi & 1200 s & 257 & 0.43\% [0.38, 0.48] & 625 & 3.7 & 21.8 & $<10^{-10}$ \\
+Hotspot & 1200 s & 512 & 0.85\% [0.78, 0.93] & 3{,}249 & 29.0 & 328 & $<10^{-10}$ \\
+Hotspot & 120 s & 22 & 0.38\% [0.24, 0.55] & 33 & 1.1 & 2.07 & 0.003 \\
+Hotspot & 120 s & 0 & 0.02\% [0.00, 0.06] & n/a & n/a & n/a & n/a \\
+Hotspot$^*$ & 30 s & 1 & 0.13\% [0.02, 0.37] & n/a & n/a & n/a & n/a \\
+Hotspot$^*$ & 30 s & 11 & 0.80\% [0.41, 1.31] & 50 & 1.4 & 1.00 & $5\times10^{-5}$ \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-\raggedright\scriptsize Loss rate is the posterior mean. RTT is the median round-trip time. Fisher $p$ is the one-sided exact test of a loss being more likely after a loss. Tests need at least 10 losses.
+\raggedright\scriptsize Probes go to the gateway, except $^*$ to 1.1.1.1. Loss rate is the posterior mean; $b/a$ and burst length (packets) are posterior medians. Fisher $p$ is the one-sided exact test of a loss being more likely after a loss. Tests need at least 10 losses.
 \end{table}
 
 \section{Discussion and Limitations}
-It takes surprisingly little for independence to fail. A Bad spell of only a few packets is enough to break every model built on that assumption, and the loss rate alone gives no hint of it. Mobile loses roughly 14 times as many packets as Wired, yet on both networks a loss makes another loss tens of times more likely. The real hotspot behaved the same way, even at a loss rate below 1\%. Burstiness is a separate property of a link and has to be measured separately.
+It takes surprisingly little for independence to fail. A Bad spell of only a few packets is enough to break every model built on that assumption, and the loss rate alone gives no hint of it. Mobile loses roughly 14 times as many packets as Wired, yet on both networks a loss makes another loss tens of times more likely. The real Wi-Fi and hotspot links behaved the same way at loss rates below 1\%, with even stronger bursts. Burstiness is a separate property of a link and has to be measured separately.
 
 The coverage results show the problem is bigger than picking the right model. A naive interval counts every packet as a new and independent piece of evidence. When packets within a burst share the same outcome, there is much less independent evidence than the packet count suggests, and the interval turns out too narrow. The design-effect correction is simple, needs only block counts, and brings coverage close to 95\% on all three networks.
 
-Our conclusions are limited by certain factors. The simulated data comes from the same model that motivated the study. The real captures are short, come from one hotspot and one laptop, and only two of them had enough losses to test. With 11 and 22 losses the credible intervals for $b/a$ are wide and the evidence rests on two and three back-to-back losses, so we report exact tests next to the large-sample ones. Loss is measured on the round trip, and routers and public servers may limit or drop ICMP replies, so some of the losses to 1.1.1.1 may come from the server rather than the network. The design effect also needs several 10-s blocks, so it says little about a 30-s capture, and we have not yet compared it with a block bootstrap or an autocorrelation-consistent standard error.
+Our conclusions are limited by certain factors. The simulated data comes from the same model that motivated the study. The real captures come from one laptop, one Wi-Fi network and one hotspot, with a single 20-minute capture on each, so they show that the effect is real rather than how large it is in general. The hotspot result is dominated by two outages, which a two-state chain only approximates. The short captures have few losses, so we report exact tests next to the large-sample ones. Loss is measured on the round trip, and routers and public servers may limit or drop ICMP replies. The design effect also needs several 10-s blocks, so it says little about a 30-s capture, and we have not yet compared it with a block bootstrap or an autocorrelation-consistent standard error.
 
 \section{Conclusion and Future Work}
-We tested whether packet losses behave independently, and found that they do not. On three simulated networks the per-second loss counts were 1.59, 5.31, 10.17 times more spread out than a Poisson model allows, and each loss made the next one 31 to 43 times more likely. The standard 95\% interval for the loss rate was right in only 40.3\% to 85.7\% of cases, and dividing the sample size by the design effect raised this to between 93.3\% and 94.0\%. Real packets sent over a mobile hotspot showed the same dependence, with a loss making the next one about 33 and 50 times more likely, although these first captures are short.
+We tested whether packet losses behave independently, and found that they do not. On three simulated networks the per-second loss counts were 1.59, 5.31, 10.17 times more spread out than a Poisson model allows, and each loss made the next one 31 to 43 times more likely. The standard 95\% interval for the loss rate was right in only 40.3\% to 85.7\% of cases, and dividing the sample size by the design effect raised this to between 93.3\% and 94.0\%. Twenty-minute captures on real Wi-Fi and a mobile hotspot showed the same dependence even more strongly, with a loss making the next one hundreds of times more likely, and the naive interval would have been right in only 56\% and 20\% of 10-minute captures.
 
-Next we will record captures of at least ten minutes on wired, Wi-Fi and mobile links at peak and off-peak hours, estimate the Gilbert-Elliott parameters from them with the Baum-Welch algorithm \cite{baum1970}, use the Phase 1 results as priors in a hierarchical Bayesian model, and compare the design effect with block-bootstrap intervals. All results were produced by one Python pipeline built on NumPy \cite{numpy2020}, SciPy \cite{scipy2020} and Matplotlib \cite{matplotlib2007}, run with seed 2026. Code, captures and results are available at \url{https://github.com/shashified/Modelling-of-Packet-Loss-Patterns}.
+Next we will record more captures on several Wi-Fi, mobile and wired links at peak and off-peak hours, estimate the Gilbert-Elliott parameters from them with the Baum-Welch algorithm \cite{baum1970}, use the Phase 1 results as priors in a hierarchical Bayesian model, and compare the design effect with block-bootstrap intervals. All results were produced by one Python pipeline built on NumPy \cite{numpy2020}, SciPy \cite{scipy2020} and Matplotlib \cite{matplotlib2007}, run with seed 2026. Code, captures and results are available at \url{https://github.com/shashified/Modelling-of-Packet-Loss-Patterns}.
 
 \begin{thebibliography}{99}
 \bibitem{gilbert1960} E. N. Gilbert, ``Capacity of a burst-noise channel,'' \emph{Bell Syst. Tech. J.}, vol. 39, no. 5, pp. 1253--1265, 1960.

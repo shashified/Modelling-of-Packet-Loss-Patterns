@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNS Network Behaviour Test</title>
+<meta name="description" content="Anonymous 5-minute network test for a VIT Vellore Probability and Statistics study.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #000; --ink: #f4f6f8; --muted: #8b939c; --line: #2a2f35;
+    --a: #3ee0c8; --b: #2a8fe0; --chip: #15191d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: Montserrat, system-ui, sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; }
+  header { text-align: center; max-width: 560px; margin-bottom: 28px; }
+  h1 { font-weight: 500; font-size: clamp(20px, 4.2vw, 28px); letter-spacing: 0.04em; margin: 0 0 8px; text-transform: uppercase; }
+  .by { color: var(--muted); font-size: 14px; letter-spacing: 0.03em; }
+  .intro { color: var(--muted); font-size: 14px; line-height: 1.6; margin-top: 14px; }
+  .label { color: var(--muted); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; margin: 4px 0 12px; }
+  .choices { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .choice { background: var(--chip); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 12px 22px; font: inherit; font-size: 16px; cursor: pointer; transition: border-color .2s, color .2s; }
+  .choice[aria-pressed="true"] { border-color: var(--b); color: #5fb4ff; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; justify-content: center; color: var(--muted); font-size: 13px; max-width: 460px; margin: 22px auto 0; line-height: 1.5; cursor: pointer; }
+  .consent input { margin-top: 3px; accent-color: var(--b); }
+  .stage { position: relative; width: min(300px, 72vw); aspect-ratio: 1; margin: 34px auto 18px; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .go { position: absolute; inset: 7%; border-radius: 50%; border: none; background: transparent; color: var(--ink); font: inherit; font-size: clamp(48px, 13vw, 72px); font-weight: 500; letter-spacing: 0.05em; cursor: pointer; }
+  .go:disabled { color: #3d444b; cursor: not-allowed; }
+  .status { min-height: 48px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; max-width: 480px; }
+  .status b { color: var(--ink); font-weight: 500; }
+  .done h2 { font-weight: 500; font-size: 26px; margin: 0 0 8px; color: var(--ink); }
+  footer { color: #4d555d; font-size: 12px; margin-top: 30px; text-align: center; max-width: 480px; line-height: 1.5; }
+  .run { width: min(560px, 92vw); margin: 26px auto 10px; display: flex; flex-direction: column; align-items: center; }
+  .scene { width: 100%; height: auto; display: block; }
+  .scene .ink { stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  .scene .soft { stroke: var(--muted); stroke-width: 1.5; fill: none; stroke-linecap: round; }
+  .scene .bow { stroke: var(--b); stroke-width: 3; fill: none; stroke-linecap: round; }
+  .scene .string { stroke: #9fb3c4; stroke-width: 1; fill: none; }
+  .scene .desk { fill: #1b2127; stroke: var(--muted); stroke-width: 1.5; }
+  .scene .paper { fill: #f4f6f8; stroke: #9aa5b1; stroke-width: 0.8; }
+  .scene .lines { stroke: #9aa5b1; stroke-width: 0.8; }
+  .scene .trail { stroke: var(--a); stroke-width: 1.2; stroke-dasharray: 2 4; fill: none; opacity: 0.35; }
+  .bar { width: min(460px, 86vw); margin-top: 22px; }
+  .bar-top { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-bottom: 8px; letter-spacing: 0.03em; }
+  .bar-top b { color: var(--ink); font-weight: 500; }
+  .track { height: 10px; border-radius: 999px; background: #1a1f24; overflow: hidden; }
+  .fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--a), var(--b)); transition: width .25s linear; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PNS Network Behaviour Test</h1>
+  <div class="by">Probability &amp; Statistics case study · Shashank Tiwari, VIT Vellore</div>
+  <p class="intro" id="intro">This 5-minute test sends small packets, like a video call, and checks which ones get lost.
+    It is anonymous. Keep this tab open and your screen on until it finishes.</p>
+</header>
+
+<section id="setup">
+  <div class="label">Which internet are you on?</div>
+  <div class="choices">
+    <button class="choice" data-net="campus_wifi" aria-pressed="false">Campus Wi-Fi</button>
+    <button class="choice" data-net="personal_hotspot" aria-pressed="false">Personal hotspot</button>
+  </div>
+  <label class="consent"><input type="checkbox" id="consent">
+    <span>I agree to take part. Only anonymous network measurements are recorded: no name, email or IP address.</span></label>
+</section>
+
+<div class="stage" id="stage">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--a)"/><stop offset="1" stop-color="var(--b)"/></linearGradient></defs>
+    <circle cx="50" cy="50" r="46" fill="none" stroke="var(--line)" stroke-width="1.2"/>
+    <circle id="ring" cx="50" cy="50" r="46" fill="none" stroke="url(#g)" stroke-width="1.6" stroke-linecap="round"
+            stroke-dasharray="289.03" stroke-dashoffset="0"/>
+  </svg>
+  <button class="go" id="go" disabled>GO</button>
+</div>
+
+<section class="run hide" id="run" aria-label="Test in progress">
+  <svg class="scene" viewBox="0 0 360 170" role="img" aria-label="A stick figure shooting files with a bow to a desk">
+    <line class="soft" x1="10" y1="150" x2="350" y2="150"/>
+    <path id="trail" class="trail" d=""/>
+    <!-- archer -->
+    <g transform="translate(52,0)">
+      <circle class="ink" cx="0" cy="62" r="9"/>
+      <line class="ink" x1="0" y1="71" x2="0" y2="112"/>
+      <line class="ink" x1="0" y1="112" x2="-13" y2="149"/>
+      <line class="ink" x1="0" y1="112" x2="13" y2="149"/>
+      <line class="ink" x1="0" y1="82" x2="24" y2="80"/>
+      <line class="ink" id="drawArm" x1="0" y1="84" x2="14" y2="84"/>
+      <path class="bow" d="M24,56 Q42,82 24,106"/>
+      <path class="string" id="string" d="M24,56 L24,81 L24,106"/>
+    </g>
+    <!-- desk -->
+    <g transform="translate(286,0)">
+      <rect class="desk" x="-30" y="112" width="68" height="7" rx="2"/>
+      <line class="soft" x1="-24" y1="119" x2="-24" y2="150"/>
+      <line class="soft" x1="32" y1="119" x2="32" y2="150"/>
+      <g id="pile"></g>
+    </g>
+    <!-- flying file -->
+    <g id="file" opacity="0">
+      <path class="paper" d="M-7,-9 L3,-9 L7,-5 L7,9 L-7,9 Z"/>
+      <path class="lines" d="M-4,-3 L4,-3 M-4,1 L4,1 M-4,5 L2,5"/>
+    </g>
+  </svg>
+  <div class="bar">
+    <div class="bar-top"><span id="barLeft">Testing…</span><b id="barPct">0%</b></div>
+    <div class="track"><div class="fill" id="fill"></div></div>
+  </div>
+</section>
+
+<div class="status" id="status">Choose your internet and tick the box to start.</div>
+
+<footer>BAMAT207 Probability and Statistics · VIT Vellore. Results go only to the research team.</footer>
+
+<script>
+(() => {
+  // ---------- settings ----------
+  const P = new URLSearchParams(location.search);
+  const RESULTS_URL = "https://script.google.com/macros/s/AKfycbwytf6_09uh9iV0kugsIe8U9gLE_qa6YvtvT_oR2Lp_irUf2lirUX1Q40d7Ay6yVSFH1g/exec";          // Google Apps Script web app (/exec)
+  const DURATION_S = Number(P.get("dur")) || 300;   // 5 minutes
+  const RATE = 50;                                  // packets per second, as in the study
+  const TIMEOUT_MS = 2000;                          // no echo within 2 s = lost
+  const LOCAL = P.has("local");                     // debug only: no relay
+  const ICE = [
+    { urls: "stun:stun.relay.metered.ca:80" },
+    { urls: "turn:global.relay.metered.ca:80", username: "93d45338a6c36568d0bfe39d", credential: "lc4Lk9Z4RH8dSuoF" },
+    { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "93d45338a6c36568d0bfe39d", credential: "lc4Lk9Z4RH8dSuoF" },
+    { urls: "turn:global.relay.metered.ca:443", username: "93d45338a6c36568d0bfe39d", credential: "lc4Lk9Z4RH8dSuoF" },
+    { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "93d45338a6c36568d0bfe39d", credential: "lc4Lk9Z4RH8dSuoF" },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const ring = $("ring"), go = $("go"), statusEl = $("status");
+  const CIRC = 289.03;
+  let network = null;
+
+  // ---------- setup screen ----------
+  document.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => {
+    network = b.dataset.net;
+    document.querySelectorAll(".choice").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+    refresh();
+  }));
+  $("consent").addEventListener("change", refresh);
+  function refresh() {
+    go.disabled = !(network && $("consent").checked);
+    statusEl.textContent = go.disabled ? "Choose your internet and tick the box to start." : "Press GO to start the 5-minute test.";
+  }
+  const setRing = (f) => ring.setAttribute("stroke-dashoffset", String(CIRC * (1 - f)));
+
+  // ---------- archer animation: one parabolic shot every ~3.5 s ----------
+  const SHOT_MS = 3500, X0 = 82, Y0 = 81, X1 = 286, Y1 = 104, PEAK = 22;   // launch, landing, apex height
+  const fileEl = $("file"), stringEl = $("string"), armEl = $("drawArm"), pileEl = $("pile"), trailEl = $("trail");
+  const pathAt = (u) => {                   // parabola from (X0,Y0) to (X1,Y1) with its top near y = PEAK
+    const x = X0 + (X1 - X0) * u;
+    const yl = Y0 + (Y1 - Y0) * u;
+    const h = Math.min(Y0, Y1) - PEAK;
+    return [x, yl - 4 * h * u * (1 - u)];
+  };
+  (function buildTrail() {
+    let d = "";
+    for (let i = 0; i <= 40; i++) { const [x, y] = pathAt(i / 40); d += (i ? " L" : "M") + x.toFixed(1) + "," + y.toFixed(1); }
+    trailEl.setAttribute("d", d);
+  })();
+  let animOn = false, animStart = 0, landed = 0;
+  function addToPile() {
+    if (landed >= 6) { pileEl.innerHTML = ""; landed = 0; }
+    const y = 104 - landed * 3.2, x = -8 + (landed % 2) * 6;
+    pileEl.insertAdjacentHTML("beforeend",
+      `<path class="paper" transform="translate(${x},${y}) rotate(90)" d="M-7,-9 L3,-9 L7,-5 L7,9 L-7,9 Z"/>`);
+    landed++;
+  }
+  function frame(now) {
+    if (!animOn) return;
+    const t = ((now - animStart) % SHOT_MS) / SHOT_MS;
+    const DRAW = 0.18, FLY = 0.62;          // pull the string, fly, then rest on the desk
+    if (t < DRAW) {
+      const k = t / DRAW;
+      const pull = 24 - 16 * k;
+      stringEl.setAttribute("d", `M24,56 L${pull},81 L24,106`);
+      armEl.setAttribute("x2", String(pull));
+      fileEl.setAttribute("opacity", "1");
+      fileEl.setAttribute("transform", `translate(${52 + pull + 6},${Y0}) rotate(90)`);
+    } else if (t < DRAW + FLY) {
+      stringEl.setAttribute("d", "M24,56 L24,81 L24,106");
+      armEl.setAttribute("x2", "14");
+      const u = (t - DRAW) / FLY;
+      const [x, y] = pathAt(u);
+      const [x2, y2] = pathAt(Math.min(1, u + 0.01));
+      const ang = Math.atan2(y2 - y, x2 - x) * 180 / Math.PI;
+      fileEl.setAttribute("opacity", "1");
+      fileEl.setAttribute("transform", `translate(${x},${y}) rotate(${ang + 90})`);
+      frame.inFlight = true;
+    } else {
+      if (frame.inFlight) { frame.inFlight = false; addToPile(); }
+      fileEl.setAttribute("opacity", "0");
+    }
+    requestAnimationFrame(frame);
+  }
+  function startAnim() { animOn = true; animStart = performance.now(); requestAnimationFrame(frame); }
+  function stopAnim() { animOn = false; }
+  function setProgress(f, leftS) {
+    const pct = Math.min(100, Math.floor(f * 100));
+    $("fill").style.width = pct + "%";
+    $("barPct").textContent = pct + "%";
+    if (leftS != null) $("barLeft").textContent = `Testing… ${Math.floor(leftS / 60)}:${String(leftS % 60).padStart(2, "0")} left · keep this tab open`;
+  }
+
+  function deviceInfo() {
+    const ua = navigator.userAgent;
+    const kind = /Mobi|Android|iPhone|iPad/i.test(ua) ? "mobile" : "desktop";
+    const os = /iPhone|iPad|iOS/i.test(ua) ? "iOS" : /Android/i.test(ua) ? "Android" : /Mac/i.test(ua) ? "macOS"
+             : /Win/i.test(ua) ? "Windows" : /Linux/i.test(ua) ? "Linux" : "other";
+    const br = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "other";
+    return `${kind}/${os}/${br}`;
+  }
+
+  // ---------- the test ----------
+  go.addEventListener("click", start);
+
+  async function start() {
+    $("setup").classList.add("hide");
+    $("intro").classList.add("hide");
+    go.disabled = true;
+    $("stage").classList.add("hide");
+    $("run").classList.remove("hide");
+    setProgress(0);
+    $("barLeft").textContent = "Connecting…";
+    statusEl.innerHTML = "";
+    startAnim();
+    let wakeLock = null;
+    try { wakeLock = await navigator.wakeLock?.request("screen"); } catch (e) {}
+    let result;
+    try {
+      result = await runTest();
+    } catch (e) {
+      result = { error: String(e && e.message || e) };
+    }
+    try { wakeLock && wakeLock.release(); } catch (e) {}
+    await upload(result);
+    finish();
+  }
+
+  function finish() {
+    stopAnim();
+    $("run").classList.add("hide");
+    $("stage").classList.remove("hide");
+    setRing(1);
+    go.textContent = "✓";
+    go.style.color = "var(--a)";
+    statusEl.classList.add("done");
+    statusEl.innerHTML = "<h2>Thank you!</h2>Your result has been recorded. You can close this tab.";
+  }
+
+  function waitIceDone(pc) {
+    return new Promise((res) => {
+      if (pc.iceGatheringState === "complete") return res();
+      const t = setTimeout(res, 4000);
+      pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+    });
+  }
+
+  async function runTest() {
+    // Two peers in this page. The sender may only use the relay, so every packet crosses the
+    // internet: device -> relay -> device, and the echo comes back the same way.
+    const pcA = new RTCPeerConnection(LOCAL ? {} : { iceServers: ICE, iceTransportPolicy: "relay" });
+    const pcB = new RTCPeerConnection(LOCAL ? {} : { iceServers: ICE });
+    const ch = pcA.createDataChannel("probe", { ordered: false, maxRetransmits: 0 });
+    pcB.ondatachannel = (ev) => { const e = ev.channel; e.binaryType = "arraybuffer"; e.onmessage = (m) => { try { e.send(m.data); } catch (x) {} }; };
+    pcA.onicecandidate = (e) => e.candidate && pcB.addIceCandidate(e.candidate).catch(() => {});
+    pcB.onicecandidate = (e) => e.candidate && pcA.addIceCandidate(e.candidate).catch(() => {});
+    await pcA.setLocalDescription(await pcA.createOffer());
+    await pcB.setRemoteDescription(pcA.localDescription);
+    await pcB.setLocalDescription(await pcB.createAnswer());
+    await pcA.setRemoteDescription(pcB.localDescription);
+
+    await new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error("could not connect to relay")), 20000);
+      ch.onopen = () => { clearTimeout(t); res(); };
+    });
+
+    // which path did we get? (udp is what we want; tcp relaying hides loss)
+    let relayProtocol = "unknown", localType = "unknown";
+    try {
+      const stats = await pcA.getStats();
+      let pairId = null;
+      stats.forEach((r) => { if (r.type === "transport" && r.selectedCandidatePairId) pairId = r.selectedCandidatePairId; });
+      stats.forEach((r) => {
+        if ((pairId && r.id === pairId) || (!pairId && r.type === "candidate-pair" && r.nominated && r.state === "succeeded")) {
+          const lc = stats.get(r.localCandidateId);
+          if (lc) { relayProtocol = lc.relayProtocol || lc.protocol || "unknown"; localType = lc.candidateType || "unknown"; }
+        }
+      });
+    } catch (e) {}
+
+    ch.binaryType = "arraybuffer";
+    const N = DURATION_S * RATE;
+    const sentAt = new Float64Array(N);
+    const rtt = new Float32Array(N).fill(-1);
+    let late = 0;
+    ch.onmessage = (m) => {
+      const v = new DataView(m.data);
+      const seq = v.getUint32(0);
+      if (seq >= N || rtt[seq] >= 0) return;
+      const d = performance.now() - sentAt[seq];
+      if (d <= TIMEOUT_MS) rtt[seq] = d; else late++;
+    };
+
+    let hiddenMs = 0, hiddenSince = null;
+    const onVis = () => {
+      if (document.hidden) hiddenSince = performance.now();
+      else if (hiddenSince != null) { hiddenMs += performance.now() - hiddenSince; hiddenSince = null; }
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    const t0 = performance.now();
+    const startedAt = new Date().toISOString();
+    let seq = 0, behind = 0;
+    const buf = new ArrayBuffer(16);
+    const dv = new DataView(buf);
+
+    await new Promise((res) => {
+      const tick = () => {
+        const now = performance.now();
+        const due = Math.min(N, Math.floor((now - t0) / (1000 / RATE)) + 1);
+        if (due - seq > RATE) behind++;            // more than a second behind (e.g. tab throttled)
+        while (seq < due) {
+          dv.setUint32(0, seq); dv.setFloat64(4, now);
+          sentAt[seq] = performance.now();
+          try { if (ch.bufferedAmount < 65536) ch.send(buf); } catch (e) {}
+          seq++;
+        }
+        const left = Math.max(0, Math.ceil(DURATION_S - (now - t0) / 1000));
+        setProgress(seq / N, left);
+        if (seq >= N) return res();
+        setTimeout(tick, 1000 / RATE);
+      };
+      tick();
+    });
+    $("barLeft").textContent = "Finishing…";
+    await new Promise((r) => setTimeout(r, TIMEOUT_MS + 300));
+    document.removeEventListener("visibilitychange", onVis);
+    if (hiddenSince != null) hiddenMs += performance.now() - hiddenSince;
+    pcA.close(); pcB.close();
+
+    // summarise: lost packets as runs "start:length", plus counts
+    let lost = 0; const runs = []; let rs = -1;
+    for (let i = 0; i < N; i++) {
+      if (rtt[i] < 0) { lost++; if (rs < 0) rs = i; }
+      else if (rs >= 0) { runs.push(`${rs}:${i - rs}`); rs = -1; }
+    }
+    if (rs >= 0) runs.push(`${rs}:${N - rs}`);
+    const got = Array.from(rtt).filter((x) => x >= 0).sort((a, b) => a - b);
+    const q = (p) => got.length ? Math.round(got[Math.min(got.length - 1, Math.floor(p * got.length))] * 10) / 10 : null;
+
+    return {
+      started_at: startedAt, duration_s: DURATION_S, rate: RATE, sent: N, lost,
+      rtt_median_ms: q(0.5), rtt_p95_ms: q(0.95), late_replies: late,
+      seconds_behind: behind, hidden_s: Math.round(hiddenMs / 1000),
+      relay_protocol: relayProtocol, candidate_type: localType, lost_runs: runs.join(","),
+    };
+  }
+
+  async function upload(result) {
+    const payload = Object.assign({ network, device: deviceInfo(), page_version: "1", local_debug: LOCAL }, result);
+    const body = JSON.stringify(payload);
+    if (!RESULTS_URL.startsWith("https://")) { console.log("result (no results URL set) " + body); return; }
+    for (let i = 0; i < 3; i++) {
+      try {
+        await fetch(RESULTS_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body });
+        return;
+      } catch (e) { await new Promise((r) => setTimeout(r, 1500)); }
+    }
+    try { localStorage.setItem("pns_unsent_" + Date.now(), body); } catch (e) {}
+  }
+})();
+</script>
+</body>
+</html>

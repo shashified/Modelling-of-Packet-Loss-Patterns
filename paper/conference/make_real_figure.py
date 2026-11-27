@@ -16,8 +16,8 @@ J = json.load(open(os.path.join(ROOT, "realworld", "results", "results.json")))
 C = {c["label"]: c for c in J["captures"]}
 rows = [(R["scenarios"][k]["bayes"]["markov"], R["scenarios"][k]["label"] + " (sim.)", P._col(k))
         for k in ["S1_Wired", "S2_WiFi", "S3_Mobile"]]
-rows += [(C["hotspot#1"]["markov"], "Hotspot, gateway (real)", "#5c4d7d"),
-         (C["hotspot_internet#2"]["markov"], "Hotspot, 1.1.1.1 (real)", "#2d6a4f")]
+rows += [(C["wifi"]["markov"], "Wi-Fi, 20 min (real)", "#5c4d7d"),
+         (C["hotspot#3"]["markov"], "Hotspot, 20 min (real)", "#2d6a4f")]
 
 fig, ax = plt.subplots(figsize=(7, 4.4))
 for i, (m, name, col) in enumerate(rows):
