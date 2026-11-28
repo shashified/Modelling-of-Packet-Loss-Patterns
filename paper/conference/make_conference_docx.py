@@ -37,6 +37,23 @@ def roman(n):
 
 
 # ---------------------------------------------------------------- LaTeX side
+def align_lines(inner):
+    """Split an align body into numbered equations; a \\nonumber line continues into the next one."""
+    out, carry = [], ""
+    for part in re.split(r"\\\\", inner):
+        if "\\nonumber" in part:
+            carry += part.replace("\\nonumber", "")
+            continue
+        if carry:   # a two-line equation: stack the lines in a one-column array
+            out.append("\\begin{array}{l}" + carry + "\\\\" + part + "\\end{array}")
+        else:
+            out.append(part)
+        carry = ""
+    if carry.strip():
+        out.append(carry)
+    return out
+
+
 def prepare_tex(tex):
     title = re.search(r"\\title\{(.*?)\}\n", tex, re.S).group(1).strip()
     body = tex[tex.index("\\begin{document}") + len("\\begin{document}"):tex.index("\\end{document}")]
@@ -44,7 +61,8 @@ def prepare_tex(tex):
     body = re.sub(r"\\author\{\\IEEEauthorblockN\{[^}]*\}\}\n", "", body)
     body = body.replace("\\FloatBarrier", "")
     body = body.replace("table*}", "table}").replace("figure*}", "figure}")
-    body = re.sub(r"\\operatorname\{([^}]*)\}", r"\\mathrm{\1}", body)
+    body = re.sub(r"\\operatorname\{([^}]*)\}", r"\\text{\1}", body)
+    body = body.replace("\\lvert", "|").replace("\\rvert", "|")
     body = body.replace("$^*$", "\\textsuperscript{*}")
     body = body.replace("\\sup_t", "\\text{sup}_t").replace("Network & ", "Net. & ")
     body = body.replace("\\maketitle", "").replace("\\IEEEtriggeratref{12}", "")
@@ -63,11 +81,15 @@ def prepare_tex(tex):
             for lab in re.findall(r"\\label\{([^}]*)\}", inner):
                 labels[lab] = str(fcount)
         else:
-            lines = 1 if env == "equation" else inner.count("\\\\") + 1
-            first = ecount + 1
-            ecount += lines
-            for lab in re.findall(r"\\label\{([^}]*)\}", inner):
-                labels[lab] = str(first)
+            if env == "equation":
+                ecount += 1
+                for lab in re.findall(r"\\label\{([^}]*)\}", inner):
+                    labels[lab] = str(ecount)
+            else:   # one number per align line, except lines marked \nonumber
+                for line in align_lines(inner):
+                    ecount += 1
+                    for lab in re.findall(r"\\label\{([^}]*)\}", line):
+                        labels[lab] = str(ecount)
     body = re.sub(r"\\ref\{([^}]*)\}", lambda m: labels[m.group(1)], body)
 
     # citations -> [n]
@@ -127,7 +149,7 @@ def prepare_tex(tex):
 
     def eq(m):
         env, inner = m.group(1), m.group(2)
-        lines = [l for l in re.split(r"\\\\", inner)] if env == "align" else [inner]
+        lines = align_lines(inner) if env == "align" else [inner]
         out = []
         for l in lines:
             n[0] += 1
@@ -296,7 +318,7 @@ def set_table_widths(tbl, width=None):
 
 
 def main():
-    tex_path = os.path.join(PAPER, OUT_NAME + ".tex")
+    tex_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(PAPER, OUT_NAME + ".tex")
     if not os.path.exists(tex_path):
         sys.exit("LaTeX source not found: " + tex_path)
     title, ptex = prepare_tex(open(tex_path).read())
@@ -588,7 +610,7 @@ def main():
         if "\u2013" in t or "\u2014" in t:
             sys.exit(f"Dash rule broken in Word text: {t[:80]}")
 
-    out = os.path.join(PAPER, OUT_NAME + ".docx")
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(PAPER, OUT_NAME + ".docx")
     doc.save(out)
     print("Wrote", out)
 
