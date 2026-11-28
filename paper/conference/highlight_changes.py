@@ -29,7 +29,12 @@ def tokens(doc):
     out = []
     body = doc.element.body
     for el in body.iter():
-        if el.tag == qn("m:oMath"):
+        if el.tag == qn("w:drawing"):
+            pr = el.find(".//{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}docPr")
+            title = (pr.get("title") or "") if pr is not None else ""
+            if title.startswith("Equation"):   # display equation image: compare its LaTeX source
+                out.append(("e", el, pr.get("descr") or ""))
+        elif el.tag == qn("m:oMath"):
             out.append(("m", el, "".join(t.text or "" for t in el.iter(qn("m:t")))))
         elif el.tag == qn("w:r"):
             if any(a.tag == qn("m:oMath") for a in el.iterancestors()):
@@ -42,7 +47,9 @@ def tokens(doc):
 
 
 def key(t):
-    return ("M:" + re.sub(r"\s+", "", t[2])) if t[0] == "m" else norm(t[4])
+    if t[0] in ("m", "e"):
+        return t[0].upper() + ":" + re.sub(r"\s+", "", t[2])
+    return norm(t[4])
 
 
 def highlight_math(omath):
@@ -134,6 +141,12 @@ def main(old_path, new_path, out_path):
         if ok:
             continue
         n_new += 1
+        if t[0] == "e":
+            par = t[1]
+            while par is not None and par.tag != qn("w:p"):
+                par = par.getparent()
+            shade_paragraph(par)
+            continue
         if t[0] == "m":
             highlight_math(t[1])
             par = t[1].getparent()

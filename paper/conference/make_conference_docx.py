@@ -37,6 +37,75 @@ def roman(n):
 
 
 # ---------------------------------------------------------------- LaTeX side
+SYMBOLS = {"alpha": "\\textit{\u03b1}", "chi": "\\textit{\u03c7}", "lambda": "\\textit{\u03bb}",
+           "mu": "\\textit{\u03bc}", "pi": "\\textit{\u03c0}", "sum": "\u03a3", "times": "\u00d7",
+           "dots": "\u2026", "mid": "|", "sim": "\u223c", "le": "\u2264", "ge": "\u2265"}
+ACCENTS = {"hat": "\u0302", "bar": "\u0304"}
+RELATIONS = {"=": " = ", "<": " < ", ">": " > ", "+": " + ", "-": " \u2212 "}
+
+
+def inline_tex(src):
+    """Turn a short inline formula ($...$) into LaTeX text markup that pandoc writes as plain
+    formatted runs: italic letters, real subscripts and superscripts, Unicode symbols. Every
+    word processor shows these the same way, unlike embedded equation objects."""
+    pos = [0]
+
+    def atom(script):
+        """Read one item (a letter, a command, a {group}) and return its text form."""
+        i = pos[0]
+        if i >= len(src):
+            return ""
+        c = src[i]
+        if c == "{":
+            pos[0] += 1
+            return seq(script, "}")
+        if c == "\\":
+            m = re.match(r"\\([A-Za-z]+|.)", src[i:])
+            name = m.group(1)
+            pos[0] += len(m.group(0))
+            if name in ("text", "mathrm", "operatorname", "textit"):
+                arg = re.match(r"\s*\{([^}]*)\}", src[pos[0]:])
+                pos[0] += len(arg.group(0))
+                return arg.group(1)
+            if name in ACCENTS:
+                while pos[0] < len(src) and src[pos[0]] == " ":
+                    pos[0] += 1
+                base = src[pos[0]]
+                pos[0] += 1
+                return "\\textit{" + base + ACCENTS[name] + "}"
+            if name in ("!", ",", ";", " ", "quad"):
+                return " " if name in (",", ";", " ", "quad") else ""
+            return SYMBOLS.get(name, name)
+        pos[0] += 1
+        if c.isalpha():
+            return "\\textit{" + c + "}"
+        if c in RELATIONS:
+            return "\u2212" if (c == "-" and script) else (c if script else RELATIONS[c])
+        if c == ",":
+            return "," if script else ", "
+        if c == " ":
+            return ""
+        return c
+
+    def seq(script, stop=None):
+        out = ""
+        while pos[0] < len(src):
+            c = src[pos[0]]
+            if stop and c == stop:
+                pos[0] += 1
+                break
+            if c in "^_":
+                pos[0] += 1
+                inner = atom(True)
+                out += ("\\textsuperscript{" if c == "^" else "\\textsubscript{") + inner + "}"
+                continue
+            out += atom(script)
+        return out
+
+    text = seq(False)
+    return re.sub(r"  +", " ", text).strip()
+
+
 def align_lines(inner):
     """Split an align body into numbered equations; a \\nonumber line continues into the next one."""
     out, carry = [], ""
@@ -44,8 +113,8 @@ def align_lines(inner):
         if "\\nonumber" in part:
             carry += part.replace("\\nonumber", "")
             continue
-        if carry:   # a two-line equation: stack the lines in a one-column array
-            out.append("\\begin{array}{l}" + carry + "\\\\" + part + "\\end{array}")
+        if carry:   # a two-line equation keeps its own alignment in the rendered image
+            out.append("\\begin{aligned}" + carry + "\\\\" + part + "\\end{aligned}")
         else:
             out.append(part)
         carry = ""
@@ -61,10 +130,8 @@ def prepare_tex(tex):
     body = re.sub(r"\\author\{\\IEEEauthorblockN\{[^}]*\}\}\n", "", body)
     body = body.replace("\\FloatBarrier", "")
     body = body.replace("table*}", "table}").replace("figure*}", "figure}")
-    body = re.sub(r"\\operatorname\{([^}]*)\}", r"\\text{\1}", body)
-    body = body.replace("\\lvert", "|").replace("\\rvert", "|")
     body = body.replace("$^*$", "\\textsuperscript{*}")
-    body = body.replace("\\sup_t", "\\text{sup}_t").replace("Network & ", "Net. & ")
+    body = body.replace("Network & ", "Net. & ")
     body = body.replace("\\maketitle", "").replace("\\IEEEtriggeratref{12}", "")
 
     # numbering of labels in source order (LaTeX numbers floats in source order)
@@ -115,37 +182,10 @@ def prepare_tex(tex):
     body = re.sub(r"\\label\{[^}]*\}", "", body)
     sup = str.maketrans("-0123456789", "\u207b\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
 
-    def lt_text(m):
-        t = m.group(1)
-        t = re.sub(r"\^\{([^}]*)\}", lambda mm: mm.group(1).translate(sup), t)
-        t = t.replace("<", " < ").replace(">", " > ").replace("{", "").replace("}", "")
-        return re.sub(r"\s+", " ", t).strip().replace("p < ", "\\textit{p} < ")
-
-    body = re.sub(r"\$([^$]*)\$", lambda m: lt_text(m) if re.search(r"[<>]", m.group(1)) else m.group(0), body)
-
-    # inside tables, table notes and captions, simple symbols become plain text at the text's own size
-    sym = {"\\pi": "\u03c0", "\\times": "\u00d7", "\\mid": "|", "\\,": " "}
-
-    def plain_math(m):
-        t = m.group(1)
-        for k, v in sym.items():
-            t = t.replace(k, v)
-        t = re.sub(r"\s*\|\s*", "|", t)
-        t = re.sub(r"\^\{([^}]*)\}", lambda mm: mm.group(1).translate(sup), t)
-        t = re.sub(r"\^(\w)", lambda mm: mm.group(1).translate(sup), t)
-        t = re.sub(r"_\{([^}]*)\}", r"\\textsubscript{\1}", t)
-        t = re.sub(r"_(\w)", r"\\textsubscript{\1}", t)
-        t = re.sub(r"(?<![\\A-Za-z])([A-Za-z])(?![A-Za-z}])", r"\\textit{\1}", t)
-        return t
-
-    def plain_block(txt):
-        return re.sub(r"\$([^$]*)\$", plain_math, txt)
-
-    body = re.sub(r"\\begin\{tabular\}.*?\\end\{tabular\}", lambda m: plain_block(m.group(0)), body, flags=re.S)
-    body = re.sub(r"TABLENOTE [^\n]*", lambda m: plain_block(m.group(0)), body)
-    body = re.sub(r"\\caption\{(.*?)\}\n", lambda m: "\\caption{" + plain_block(m.group(1)) + "}\n", body)
+    body = re.sub(r"\$([^$]*)\$", lambda m: inline_tex(m.group(1)), body)
     # equations: mark each display with its number so it can be placed after conversion
     n = [0]
+    eqs = []
 
     def eq(m):
         env, inner = m.group(1), m.group(2)
@@ -153,9 +193,10 @@ def prepare_tex(tex):
         out = []
         for l in lines:
             n[0] += 1
-            if env == "align":
+            if not l.lstrip().startswith("\\begin{aligned}"):
                 l = l.replace("&", "")
-            out.append(f"\n\nEQNUM{n[0]}\n\\[{l.strip()}\\]\n\n")
+            eqs.append(re.sub(r"\\label\{[^}]*\}", "", l).strip())
+            out.append(f"\n\nEQIMG{n[0]}\n\n")
         return "".join(out)
 
     # Word has no "aligned": stack its lines left-aligned in a one-column array instead
@@ -163,7 +204,44 @@ def prepare_tex(tex):
                   lambda m: "\\begin{array}{l}" + m.group(1).replace("&", "") + "\\end{array}", body, flags=re.S)
     body = re.sub(r"\\begin\{(equation|align)\}(.*?)\\end\{\1\}", eq, body, flags=re.S)
     body = re.sub(r"\\url\{([^}]*)\}", r"\\href{\1}{\1}", body)
-    return title, "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n" + body + "\n\\end{document}\n"
+    return title, eqs, "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n" + body + "\n\\end{document}\n"
+
+
+def render_equations(eqs, tmp):
+    """Typeset every display equation with the paper's own IEEE class and cut each one out as a
+    600-dpi image, so the Word file shows exactly what the PDF shows. Returns (png, width_in, height_in)."""
+    import pymupdf
+    pages = "".join("\\thispagestyle{empty}\n\\setcounter{equation}{%d}\n\\begin{equation}\n%s\n\\end{equation}\n\\clearpage\n"
+                    % (k, e) for k, e in enumerate(eqs))
+    src = ("\\documentclass[conference]{IEEEtran}\n\\usepackage{amsmath,amssymb}\n\\pagestyle{empty}\n"
+           "\\begin{document}\n" + pages + "\\end{document}\n")
+    open(os.path.join(tmp, "eqs.tex"), "w").write(src)
+    env = dict(os.environ, TEXINPUTS=PAPER + ":")
+    r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "eqs.tex"], cwd=tmp, env=env,
+                       capture_output=True, text=True)
+    pdf = os.path.join(tmp, "eqs.pdf")
+    if r.returncode or not os.path.exists(pdf):
+        sys.exit("Equation typesetting failed:\n" + r.stdout[-2000:])
+    doc = pymupdf.open(pdf)
+    if doc.page_count != len(eqs):
+        sys.exit(f"Expected {len(eqs)} equation pages, got {doc.page_count}")
+    out = []
+    for i, page in enumerate(doc):
+        box = None
+        rects = [pymupdf.Rect(sp["bbox"]) for b in page.get_text("dict")["blocks"]
+                 for l in b.get("lines", []) for sp in l["spans"] if sp["text"].strip()]
+        rects += [pymupdf.Rect(d["rect"]) for d in page.get_drawings()]   # fraction bars, root signs
+        for rr in rects:
+            if rr.width <= 0 and rr.height <= 0:
+                continue
+            box = rr if box is None else box | rr
+        # the whole column line, as in the PDF: equation centred, number at the right edge
+        col = 3.5 * 72
+        box = pymupdf.Rect(box.x1 + 0.5 - col, box.y0 - 1.5, box.x1 + 0.5, box.y1 + 1.5)
+        png = os.path.join(tmp, f"eq{i + 1}.png")
+        page.get_pixmap(clip=box, dpi=600, alpha=True).save(png)   # transparent: highlight bands show through
+        out.append((png, box.width / 72, box.height / 72))
+    return out
 
 
 # ---------------------------------------------------------------- Word helpers
@@ -321,7 +399,7 @@ def main():
     tex_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(PAPER, OUT_NAME + ".tex")
     if not os.path.exists(tex_path):
         sys.exit("LaTeX source not found: " + tex_path)
-    title, ptex = prepare_tex(open(tex_path).read())
+    title, eqs, ptex = prepare_tex(open(tex_path).read())
     with tempfile.TemporaryDirectory() as tmp:
         src = os.path.join(tmp, "in.tex")
         raw = os.path.join(tmp, "raw.docx")
@@ -332,6 +410,10 @@ def main():
         if r.returncode or warn:
             sys.exit("pandoc problem:\n" + r.stderr)
         doc = Document(raw)
+        eq_imgs = render_equations(eqs, tmp)
+        eq_data = {}
+        for k, (png, w, h) in enumerate(eq_imgs):
+            eq_data[k + 1] = (open(png, "rb").read(), w, h)
 
     # ---- page and base style
     sec = doc.sections[0]
@@ -427,7 +509,7 @@ def main():
             continue
         if sty.startswith("Heading") and text.startswith("KEYWORDS"):
             continue
-        if text.startswith("EQNUM"):
+        if text.startswith("EQNUM") or text.startswith("EQIMG"):
             continue
         if text.startswith("TABLENOTE"):
             strip_prefix(p, "TABLENOTE")
@@ -490,6 +572,30 @@ def main():
         typ = OxmlElement("w:type")
         body_sect.insert(0, typ)
     typ.set(qn("w:val"), "continuous")
+
+    # display equations: the typeset image centred in the column, its number at the right margin
+    import io
+    for p in list(doc.paragraphs):
+        m = re.match(r"^EQIMG(\d+)$", p.text.strip())
+        if not m:
+            continue
+        k = int(m.group(1))
+        data, w, h = eq_data[k]
+        w_in = min(w, COL_W / 914400)
+        h_in = h * w_in / w
+        clear_runs(p)
+        p.style = doc.styles["Normal"]
+        pf = p.paragraph_format
+        pf.first_line_indent = Inches(0)
+        pf.left_indent = Inches(0)
+        pf.space_before, pf.space_after = Pt(4), Pt(4)
+        pf.keep_together = True
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        pic = p.add_run()
+        pic.add_picture(io.BytesIO(data), width=Inches(w_in))
+        doc_pr = pic._r.find(".//" + qn("wp:docPr"))
+        doc_pr.set("descr", eqs[k - 1])
+        doc_pr.set("title", f"Equation ({k})")
 
     # equations: number each display and centre it with a right-aligned number
     for p in list(doc.paragraphs):
@@ -560,6 +666,8 @@ def main():
             fmt(p, size=8, align=WD_ALIGN_PARAGRAPH.JUSTIFY, before=2, after=8)
     # image sizes: wide figures across both columns are shrunk to the column in Word
     for shape in doc.inline_shapes:
+        if (shape._inline.docPr.get("title") or "").startswith("Equation"):
+            continue   # equations keep their typeset size
         ratio = shape.height / shape.width
         shape.width = COL_W
         shape.height = int(COL_W * ratio)
