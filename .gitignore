@@ -4,3 +4,8 @@ __pycache__/
 .DS_Store
 node_modules/
 *.pptx
+
+# LaTeX build files
+*.aux
+*.log
+*.out
